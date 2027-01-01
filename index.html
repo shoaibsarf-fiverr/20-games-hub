@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>20 Games Hub</title>
+<meta name="description" content="A hub with 20 playable mini-games: arcade, puzzle, brain, speed, cards and luck. No downloads, play instantly.">
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:radial-gradient(1000px 500px at 20% -10%,#4338ca55,transparent),radial-gradient(900px 500px at 90% 0,#db277755,transparent),#0b1020;color:#eef2ff;min-height:100vh}
+header{max-width:1100px;margin:auto;padding:44px 20px 10px;text-align:center}h1{font-size:clamp(38px,7vw,68px);margin:0;letter-spacing:-1px}h1 span{background:linear-gradient(90deg,#818cf8,#f472b6,#fbbf24);-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{color:#a5b4fc;font-size:18px;margin:10px 0 24px}.bar{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-bottom:14px}
+input[type=search],input[type=text],input[type=number]{background:#151b33;border:1px solid #334155;color:#fff;border-radius:12px;padding:12px 16px;font-size:16px;outline:none}
+input:focus{border-color:#818cf8}.chip{background:#151b33;color:#c7d2fe;border:1px solid #334155;border-radius:999px;padding:10px 16px;cursor:pointer;font-size:15px}.chip.on{background:#4f46e5;color:#fff;border-color:#4f46e5}
+main{max-width:1100px;margin:auto;padding:16px 20px 60px}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px}
+.card{background:linear-gradient(160deg,#1a2142,#12172e);border:1px solid #2a3358;border-radius:18px;padding:20px;cursor:pointer;text-align:left;color:inherit;transition:.15s;width:100%}.card:hover{transform:translateY(-4px);border-color:#818cf8;box-shadow:0 14px 34px #0008}
+.card .ic{font-size:42px}.card h3{margin:10px 0 6px;font-size:20px}.card p{margin:0;color:#a5b4fc;line-height:1.45;min-height:44px}.meta{display:flex;justify-content:space-between;margin-top:14px;color:#fbbf24;font-size:13px;text-transform:uppercase;letter-spacing:.06em}
+#stage{display:none;background:#12172e;border:1px solid #2a3358;border-radius:20px;padding:22px;max-width:760px;margin:auto}.top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.btn{background:#4f46e5;color:#fff;border:0;border-radius:12px;padding:11px 18px;font-size:16px;cursor:pointer}.btn:hover{background:#6366f1}.btn.alt{background:#1e293b}.btn:disabled{opacity:.45;cursor:default}
+#status{font-size:18px;min-height:28px;margin:14px 0;color:#fde68a;text-align:center}#game{display:flex;flex-direction:column;align-items:center;gap:14px}
+.board{display:grid;gap:8px}.cell{width:64px;height:64px;font-size:30px;border-radius:12px;border:1px solid #334155;background:#1a2142;color:#fff;cursor:pointer}.cell.small{width:44px;height:44px;font-size:18px}.cell.big{width:84px;height:84px;font-size:40px}
+.row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;align-items:center}canvas{background:#0f172a;border:1px solid #334155;border-radius:14px;max-width:100%;touch-action:none}
+.big{font-size:52px;line-height:1}.pad{width:110px;height:110px;border-radius:18px;border:0;cursor:pointer;opacity:.75}.pad.lit{opacity:1;box-shadow:0 0 34px #fff8}
+.letter{width:42px;height:42px;border-radius:10px;border:1px solid #334155;background:#1a2142;color:#fff;cursor:pointer;font-size:16px}.letter:disabled{opacity:.3}
+.clickbox{width:min(420px,90vw);height:240px;border-radius:18px;border:0;font-size:24px;cursor:pointer;background:#1e293b;color:#fff}.clickbox.go{background:#16a34a}.clickbox.wait{background:#b91c1c}
+.aim{position:relative;width:min(420px,90vw);height:320px;background:#0f172a;border:1px solid #334155;border-radius:16px;overflow:hidden}.target{position:absolute;width:48px;height:48px;border-radius:50%;background:radial-gradient(circle,#fff 0 18%,#ef4444 19% 45%,#fff 46% 65%,#ef4444 66%);border:0;cursor:pointer}
+footer{text-align:center;color:#64748b;padding:0 20px 36px}
+@media(max-width:560px){.cell{width:52px;height:52px}.cell.big{width:72px;height:72px}.pad{width:88px;height:88px}}
+</style>
+</head>
+<body>
+<header>
+<h1>🎮 <span>20 Games Hub</span></h1>
+<p class="sub">20 mini-games. One hub. Zero downloads — pick a game and play.</p>
+<div class="bar"><input type="search" id="q" placeholder="Search games…" aria-label="Search games"></div>
+<div class="bar" id="cats"></div>
+</header>
+<main>
+<section id="hub"><div class="grid" id="grid"></div><p id="none" style="display:none;text-align:center;color:#a5b4fc">No games match your search.</p></section>
+<section id="stage">
+<div class="top"><button class="btn alt" id="back">← All games</button><h2 id="title" style="margin:0"></h2><button class="btn alt" id="restart">↻ Restart</button></div>
+<div id="status"></div><div id="game"></div>
+</section>
+</main>
+<footer>Built as a single page · Keyboard and touch friendly · Scores stay in your browser</footer>
+<script>
+const $=id=>document.getElementById(id),G=$('game'),ST=$('status');
+let timers=[],current=null,cat='All';
+const rnd=n=>Math.floor(Math.random()*n),pick=a=>a[rnd(a.length)],shuffle=a=>a.sort(()=>Math.random()-.5);
+const every=(f,ms)=>{const t=setInterval(f,ms);timers.push(t);return t};
+const later=(f,ms)=>{const t=setTimeout(f,ms);timers.push(t);return t};
+function cleanup(){timers.forEach(t=>{clearInterval(t);clearTimeout(t)});timers=[];document.onkeydown=null}
+function say(t){ST.textContent=t}
+function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+function btn(label,fn,cls){const b=el('button','btn '+(cls||''),label);b.onclick=fn;return b}
+function rowOf(...kids){const r=el('div','row');kids.forEach(k=>r.append(k));return r}
+function gridBoard(cols,cellCls){const b=el('div','board');b.style.gridTemplateColumns='repeat('+cols+',auto)';return b}
+function canvas(w,h){const c=el('canvas');c.width=w;c.height=h;return c}
+function dpad(fn){const r=el('div');r.style.textAlign='center';const mk=(l,d)=>btn(l,()=>fn(d),'alt');r.append(mk('↑','up'),el('br'),mk('←','left'),' ',mk('↓','down'),' ',mk('→','right'));return r}
+const keyDir={ArrowUp:'up',w:'up',ArrowDown:'down',s:'down',ArrowLeft:'left',a:'left',ArrowRight:'right',d:'right'};
+
+function ttt(){let b=Array(9).fill(''),over=false;const bd=gridBoard(3),cells=[];say('You are X. Beat the computer!');
+ const lines=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+ const win=p=>lines.some(l=>l.every(i=>b[i]===p));
+ function draw(){cells.forEach((c,i)=>c.textContent=b[i])}
+ function end(m){over=true;say(m)}
+ function ai(){const empty=b.map((v,i)=>v?'':i).filter(v=>v!=='');let move;
+  for(const p of['O','X']){for(const i of empty){b[i]=p;if(win(p))move=i;b[i]='';if(move!=null)break}if(move!=null)break}
+  if(move==null)move=b[4]===''?4:pick(empty);b[move]='O';draw();
+  if(win('O'))end('Computer wins! 🤖');else if(b.every(v=>v))end("It's a draw!")}
+ for(let i=0;i<9;i++){const c=el('button','cell big');c.onclick=()=>{if(over||b[i])return;b[i]='X';draw();
+  if(win('X'))end('You win! 🎉');else if(b.every(v=>v))end("It's a draw!");else ai()};cells.push(c);bd.append(c)}
+ G.append(bd)}
+
+function memory(){const icons=shuffle(['🍎','🍌','🍇','🍓','🍍','🥝','🍒','🍑'].flatMap(x=>[x,x]));
+ let open=[],done=0,moves=0,lock=false;const bd=gridBoard(4);say('Find all 8 pairs.');
+ icons.forEach(icon=>{const c=el('button','cell','❓');c.onclick=()=>{if(lock||c.textContent!=='❓')return;c.textContent=icon;open.push([c,icon]);
+  if(open.length===2){moves++;lock=true;const[a,b]=open;later(()=>{if(a[1]===b[1]){a[0].disabled=b[0].disabled=true;done++;
+   say(done===8?'You win in '+moves+' moves! 🎉':'Pairs: '+done+'/8 · Moves: '+moves)}else{a[0].textContent=b[0].textContent='❓'}
+   open=[];lock=false},650)}};bd.append(c)});G.append(bd)}
+
+function snake(){const c=canvas(320,320),x=c.getContext('2d');let s,dir,next,food,score,timer=null;
+ function place(){food={x:rnd(16),y:rnd(16)}}
+ function draw(){x.fillStyle='#0f172a';x.fillRect(0,0,320,320);x.fillStyle='#f43f5e';x.fillRect(food.x*20+2,food.y*20+2,16,16);
+  s.forEach((p,i)=>{x.fillStyle=i?'#22c55e':'#bbf7d0';x.fillRect(p.x*20+1,p.y*20+1,18,18)})}
+ function step(){dir=next;const h={x:s[0].x+dir.x,y:s[0].y+dir.y};
+  if(h.x<0||h.y<0||h.x>15||h.y>15||s.some(p=>p.x===h.x&&p.y===h.y)){clearInterval(timer);timer=null;say('Game over! Score: '+score+' — press Start to retry.');return}
+  s.unshift(h);if(h.x===food.x&&h.y===food.y){score+=10;place();say('Score: '+score)}else s.pop();draw()}
+ function setDir(d){const m={up:{x:0,y:-1},down:{x:0,y:1},left:{x:-1,y:0},right:{x:1,y:0}}[d];if(m&&!(m.x===-dir.x&&m.y===-dir.y))next=m}
+ function start(){if(timer)clearInterval(timer);s=[{x:8,y:8},{x:7,y:8},{x:6,y:8}];dir=next={x:1,y:0};score=0;place();draw();say('Score: 0 · Arrow keys / WASD');timer=every(step,140)}
+ document.onkeydown=e=>{if(keyDir[e.key]){e.preventDefault();setDir(keyDir[e.key])}};
+ s=[{x:8,y:8}];dir=next={x:1,y:0};place();draw();say('Eat the red food, avoid walls and yourself.');
+ G.append(c,rowOf(btn('▶ Start',start)),dpad(setDir))}
+
+function breakout(){const c=canvas(420,320),x=c.getContext('2d');let px,ball,bricks,score,timer=null;
+ function reset(){px=170;ball={x:210,y:260,vx:3,vy:-4};score=0;bricks=[];
+  for(let r=0;r<5;r++)for(let col=0;col<8;col++)bricks.push({x:8+col*51,y:30+r*22,on:true})}
+ function draw(){x.fillStyle='#0f172a';x.fillRect(0,0,420,320);const cols=['#f43f5e','#f59e0b','#22c55e','#3b82f6','#a855f7'];
+  bricks.forEach((b,i)=>{if(b.on){x.fillStyle=cols[Math.floor(i/8)];x.fillRect(b.x,b.y,46,16)}});
+  x.fillStyle='#e2e8f0';x.fillRect(px,296,80,12);x.beginPath();x.arc(ball.x,ball.y,8,0,7);x.fill()}
+ function step(){ball.x+=ball.vx;ball.y+=ball.vy;
+  if(ball.x<8||ball.x>412)ball.vx*=-1;if(ball.y<8)ball.vy*=-1;
+  if(ball.y>288&&ball.y<308&&ball.x>px&&ball.x<px+80){ball.vy=-Math.abs(ball.vy);ball.vx=((ball.x-px)/80-.5)*8}
+  bricks.forEach(b=>{if(b.on&&ball.x>b.x&&ball.x<b.x+46&&ball.y>b.y&&ball.y<b.y+16){b.on=false;ball.vy*=-1;score+=10;say('Score: '+score)}});
+  if(bricks.every(b=>!b.on)){clearInterval(timer);timer=null;say('You cleared all bricks! 🎉 Score: '+score)}
+  if(ball.y>330){clearInterval(timer);timer=null;say('Game over! Score: '+score+' — press Start to retry.')}
+  draw()}
+ function move(clientX){const r=c.getBoundingClientRect();px=Math.max(0,Math.min(340,(clientX-r.left)*(420/r.width)-40));draw()}
+ c.addEventListener('pointermove',e=>move(e.clientX));
+ document.onkeydown=e=>{if(e.key==='ArrowLeft')px=Math.max(0,px-24);if(e.key==='ArrowRight')px=Math.min(340,px+24);draw()};
+ reset();draw();say('Move mouse / finger or ← → to bounce the ball.');
+ G.append(c,rowOf(btn('▶ Start',()=>{if(timer)clearInterval(timer);reset();say('Score: 0');timer=every(step,16)})))}
+
+function flappy(){const c=canvas(360,420),x=c.getContext('2d');let y,vy,pipes,score,timer=null,frame;
+ function reset(){y=200;vy=0;pipes=[];score=0;frame=0}
+ function draw(){x.fillStyle='#0ea5e9';x.fillRect(0,0,360,420);x.fillStyle='#16a34a';
+  pipes.forEach(p=>{x.fillRect(p.x,0,56,p.gap);x.fillRect(p.x,p.gap+120,56,420)});
+  x.font='34px serif';x.fillText('🐤',52,y+12);x.fillStyle='#fff';x.font='bold 28px sans-serif';x.fillText(score,16,38)}
+ function step(){frame++;vy+=.45;y+=vy;if(frame%95===0)pipes.push({x:360,gap:40+rnd(220)});
+  pipes.forEach(p=>{p.x-=3;if(!p.passed&&p.x<50){p.passed=true;score++;say('Score: '+score)}});
+  pipes=pipes.filter(p=>p.x>-60);
+  const hit=y>410||y<0||pipes.some(p=>86>p.x&&52<p.x+56&&(y-14<p.gap||y+14>p.gap+120));
+  if(hit){clearInterval(timer);timer=null;say('Crash! Score: '+score+' — press Start to retry.')}draw()}
+ function flap(){vy=-8}
+ c.addEventListener('pointerdown',flap);
+ document.onkeydown=e=>{if(e.code==='Space'||e.key==='ArrowUp'){e.preventDefault();flap()}};
+ reset();draw();say('Click / tap / Space to flap through the gaps.');
+ G.append(c,rowOf(btn('▶ Start',()=>{if(timer)clearInterval(timer);reset();say('Score: 0');timer=every(step,20)})))}
+
+function mines(){const N=8,M=10;let minesSet=new Set();while(minesSet.size<M)minesSet.add(rnd(N*N));
+ let revealed=0,over=false,flagMode=false;const bd=gridBoard(N),cells=[];say('Reveal every safe square. 10 mines hidden!');
+ const around=i=>{const r=Math.floor(i/N),c=i%N,out=[];for(let dr=-1;dr<2;dr++)for(let dc=-1;dc<2;dc++){
+  const rr=r+dr,cc=c+dc;if(rr>=0&&rr<N&&cc>=0&&cc<N&&dr+dc!==0||(dr&&dc))if(rr>=0&&rr<N&&cc>=0&&cc<N)out.push(rr*N+cc)}return out};
+ const count=i=>around(i).filter(j=>minesSet.has(j)).length;
+ function reveal(i){const cell=cells[i];if(cell.disabled)return;cell.disabled=true;revealed++;
+  const n=count(i);cell.textContent=n||'';cell.style.background='#0f172a';
+  if(n===0)around(i).forEach(j=>{if(!minesSet.has(j))reveal(j)});
+  if(revealed===N*N-M&&!over){over=true;say('You win! 🎉 All safe squares revealed.')}}
+ for(let i=0;i<N*N;i++){const cell=el('button','cell small');cell.onclick=()=>{if(over)return;
+   if(flagMode){cell.textContent=cell.textContent==='🚩'?'':'🚩';return}
+   if(cell.textContent==='🚩')return;
+   if(minesSet.has(i)){over=true;minesSet.forEach(j=>cells[j].textContent='💣');say('Boom! 💥 Press Restart to try again.');return}
+   reveal(i);if(!over)say('Safe squares: '+revealed+'/'+(N*N-M))};cells.push(cell);bd.append(cell)}
+ const flagBtn=btn('🚩 Flag mode: off',()=>{flagMode=!flagMode;flagBtn.textContent='🚩 Flag mode: '+(flagMode?'on':'off')},'alt');
+ G.append(bd,rowOf(flagBtn))}
+
+function game2048(){let b=Array(16).fill(0),score=0;const bd=gridBoard(4),cells=[];
+ const colors={0:'#1a2142',2:'#334155',4:'#475569',8:'#b45309',16:'#c2410c',32:'#be123c',64:'#a21caf',128:'#6d28d9',256:'#1d4ed8',512:'#0e7490',1024:'#15803d',2048:'#eab308'};
+ function add(){const e=b.map((v,i)=>v?'':i).filter(v=>v!=='');if(e.length)b[pick(e)]=Math.random()<.9?2:4}
+ function draw(){cells.forEach((c,i)=>{c.textContent=b[i]||'';c.style.background=colors[b[i]]||'#eab308';c.style.fontSize=b[i]>512?'20px':'26px'});say('Score: '+score+' · Arrow keys / buttons')}
+ function move(d){const lines=[];for(let k=0;k<4;k++){let line=[];
+   for(let j=0;j<4;j++){let i;d==='left'?i=k*4+j:d==='right'?i=k*4+3-j:d==='up'?i=j*4+k:i=(3-j)*4+k;line.push(i)}lines.push(line)}
+  const before=b.join(',');
+  lines.forEach(line=>{let vals=line.map(i=>b[i]).filter(v=>v);const out=[];
+   for(let j=0;j<vals.length;j++){if(vals[j]===vals[j+1]){out.push(vals[j]*2);score+=vals[j]*2;j++}else out.push(vals[j])}
+   while(out.length<4)out.push(0);line.forEach((idx,j)=>b[idx]=out[j])});
+  if(b.join(',')!==before){add();draw();if(b.includes(2048))say('2048! You win! 🎉 Score: '+score);
+   else if(!b.includes(0))say('Board full — final score: '+score)}}
+ for(let i=0;i<16;i++){const c=el('button','cell');c.disabled=true;c.style.color='#fff';cells.push(c);bd.append(c)}
+ document.onkeydown=e=>{if(keyDir[e.key]){e.preventDefault();move(keyDir[e.key])}};
+ add();add();draw();G.append(bd,dpad(move))}
+
+function simon(){const cols=['#22c55e','#ef4444','#eab308','#3b82f6'];let seq=[],input=[],busy=true;
+ const bd=gridBoard(2),pads=[];say('Watch the pattern, then repeat it.');
+ cols.forEach((col,i)=>{const p=el('button','pad');p.style.background=col;p.onclick=()=>{
+   if(busy)return;flash(i);input.push(i);const pos=input.length-1;
+   if(input[pos]!==seq[pos]){busy=true;say('Wrong! You reached level '+seq.length+'. Press Start to retry.');return}
+   if(input.length===seq.length){busy=true;say('Level '+seq.length+' cleared! 🎉');later(next,900)}};pads.push(p);bd.append(p)});
+ function flash(i){pads[i].classList.add('lit');later(()=>pads[i].classList.remove('lit'),320)}
+ function play(){busy=true;input=[];say('Level '+seq.length+' — watch…');
+  seq.forEach((v,i)=>later(()=>flash(v),500+i*550));
+  later(()=>{busy=false;say('Your turn! Repeat '+seq.length+' steps.')},500+seq.length*550)}
+ function next(){seq.push(rnd(4));play()}
+ G.append(bd,rowOf(btn('▶ Start',()=>{seq=[];next()})))}
+
+function reaction(){let state='idle',t0=0,best=null;const box=el('button','clickbox','Click to start');say('Wait for green, then click as fast as you can!');
+ box.onclick=()=>{if(state==='idle'||state==='done'){state='wait';box.className='clickbox wait';box.textContent='Wait for green…';
+   later(()=>{if(state!=='wait')return;state='go';t0=performance.now();box.className='clickbox go';box.textContent='CLICK!'},900+rnd(2600))}
+  else if(state==='wait'){state='done';box.className='clickbox';box.textContent='Too soon! Click to retry.';cleanup()}
+  else if(state==='go'){const ms=Math.round(performance.now()-t0);state='done';best=best==null?ms:Math.min(best,ms);
+   box.className='clickbox';box.textContent=ms+' ms';say('Reaction: '+ms+' ms · Best: '+best+' ms · Click to go again')}};
+ G.append(box)}
+
+function cps(){let clicks=0,running=false,done=false;const box=el('button','clickbox','Click to start the 5-second test');
+ say('How many clicks can you do in 5 seconds?');
+ box.onclick=()=>{if(done){clicks=0;done=false;running=false;box.textContent='Click to start the 5-second test';return}
+  if(!running){running=true;clicks=0;later(()=>{running=false;done=true;
+   box.textContent=clicks+' clicks = '+(clicks/5).toFixed(1)+' CPS';say('Done! Click the box to try again.')},5000)}
+  clicks++;box.textContent=clicks+' clicks…'};
+ G.append(box)}
+
+function guess(){const target=1+rnd(100);let tries=0;const inp=el('input');inp.type='number';inp.placeholder='1–100';
+ say('I picked a number between 1 and 100. Guess it!');
+ function go(){const v=+inp.value;if(!v||v<1||v>100){say('Enter a number from 1 to 100.');return}tries++;
+  if(v===target)say('🎉 Correct in '+tries+(tries===1?' try!':' tries!'));
+  else say((v<target?'📈 Higher':'📉 Lower')+' · Tries: '+tries);inp.value='';inp.focus()}
+ inp.onkeydown=e=>{if(e.key==='Enter')go()};G.append(rowOf(inp,btn('Guess',go)))}
+
+function rps(){const opts=[['🪨','Rock'],['📄','Paper'],['✂️','Scissors']];let you=0,cpu=0;const show=el('div','big','🤜 🤛');
+ say('First to 5 wins. Pick your move!');
+ const bs=opts.map(([icon,name],i)=>btn(icon+' '+name,()=>{const c=rnd(3);show.textContent=icon+' vs '+opts[c][0];
+  if(i===c)say('Draw! You '+you+' — '+cpu+' CPU');
+  else if((i-c+3)%3===1){you++;say('You win the round! You '+you+' — '+cpu+' CPU')}
+  else{cpu++;say('CPU wins the round. You '+you+' — '+cpu+' CPU')}
+  if(you===5||cpu===5){say((you===5?'🏆 You win the match! ':'🤖 CPU wins the match. ')+'Final: '+you+' — '+cpu);you=cpu=0}}));
+ G.append(show,rowOf(...bs))}
+
+function hangman(){const words=['javascript','elephant','mountain','computer','rainbow','guitar','penguin','library','adventure','chocolate','butterfly','keyboard','universe','festival','diamond'];
+ const word=pick(words);let lives=6;const guessed=new Set();const show=el('div');show.style.fontSize='40px';show.style.letterSpacing='6px';
+ const hearts=el('div','big');say('Guess the word, letter by letter.');
+ function draw(){show.textContent=word.split('').map(ch=>guessed.has(ch)?ch.toUpperCase():'_').join(' ');
+  hearts.textContent='❤️'.repeat(lives)+'🖤'.repeat(6-lives)}
+ const letters=el('div','row');letters.style.maxWidth='520px';
+ 'abcdefghijklmnopqrstuvwxyz'.split('').forEach(ch=>{const b=el('button','letter',ch.toUpperCase());
+  b.onclick=()=>{b.disabled=true;guessed.add(ch);
+   if(!word.includes(ch)){lives--;if(lives===0)say('Out of lives! The word was '+word.toUpperCase())}
+   else if(word.split('').every(c=>guessed.has(c)))say('🎉 You guessed it: '+word.toUpperCase());
+   draw()};letters.append(b)});
+ draw();G.append(hearts,show,letters)}
+
+function scramble(){const words=[['planet','It orbits a star'],['bridge','It crosses a river'],['window','You look through it'],['garden','Plants grow here'],['rocket','It flies to space'],['pencil','You write with it'],['island','Land surrounded by water'],['camera','It takes photos'],['winter','The coldest season'],['monkey','It loves bananas']];
+ let cur,score=0,round=0;const show=el('div','big');const inp=el('input');inp.type='text';inp.placeholder='Your answer';
+ function next(){round++;cur=pick(words);let s=cur[0];while(s===cur[0])s=shuffle(cur[0].split('')).join('');
+  show.textContent=s.toUpperCase();inp.value='';say('Round '+round+' · Score: '+score+' · Hint: '+cur[1]);inp.focus()}
+ function go(){if(inp.value.trim().toLowerCase()===cur[0]){score+=10;say('✅ Correct! Score: '+score);later(next,700)}
+  else say('❌ Not quite — hint: '+cur[1])}
+ inp.onkeydown=e=>{if(e.key==='Enter')go()};next();
+ G.append(show,rowOf(inp,btn('Check',go),btn('Skip',next,'alt')))}
+
+function quiz(){const qs=[['Which planet is known as the Red Planet?',['Venus','Mars','Jupiter','Saturn'],1],
+ ['How many sides does a hexagon have?',['5','6','7','8'],1],
+ ['What is 15% of 200?',['20','25','30','35'],2],
+ ['Which ocean is the largest?',['Atlantic','Indian','Arctic','Pacific'],3],
+ ['Water is made of hydrogen and…?',['Carbon','Oxygen','Nitrogen','Helium'],1],
+ ['Who painted the Mona Lisa?',['Van Gogh','Picasso','Da Vinci','Rembrandt'],2],
+ ['How many minutes are in 2.5 hours?',['120','140','150','180'],2],
+ ['Which animal is called man\'s best friend?',['Cat','Dog','Horse','Parrot'],1],
+ ['What is the capital of Japan?',['Seoul','Beijing','Bangkok','Tokyo'],3],
+ ['Which gas do plants absorb?',['Oxygen','Carbon dioxide','Nitrogen','Argon'],1]];
+ let i=0,score=0;const q=el('h3');q.style.textAlign='center';const opts=el('div','row');
+ function show(){if(i>=qs.length){q.textContent='🏁 Quiz complete!';opts.innerHTML='';
+   say('You scored '+score+'/'+qs.length+(score>=8?' — excellent! 🎉':score>=5?' — good job!':' — press Restart to retry.'));return}
+  q.textContent=(i+1)+'. '+qs[i][0];opts.innerHTML='';say('Score: '+score+' · Question '+(i+1)+' of '+qs.length);
+  qs[i][1].forEach((o,j)=>opts.append(btn(o,()=>{if(j===qs[i][2]){score++;say('✅ Correct!')}else say('❌ Answer: '+qs[i][1][qs[i][2]]);i++;later(show,650)},'alt')))}
+ show();G.append(q,opts)}
+
+function dice(){let you=0,cpu=0,round=0;const faces=['⚀','⚁','⚂','⚃','⚄','⚅'];const show=el('div','big','🎲 vs 🎲');
+ say('Roll higher than the CPU. First to 5 round-wins takes the match!');
+ G.append(show,rowOf(btn('🎲 Roll',()=>{const a=1+rnd(6),b=1+rnd(6);round++;
+  show.textContent=faces[a-1]+' vs '+faces[b-1];
+  if(a>b){you++;say('Round '+round+': you rolled '+a+' vs '+b+' — you win! Score '+you+'–'+cpu)}
+  else if(b>a){cpu++;say('Round '+round+': you rolled '+a+' vs '+b+' — CPU wins. Score '+you+'–'+cpu)}
+  else say('Round '+round+': both rolled '+a+' — draw! Score '+you+'–'+cpu);
+  if(you===5||cpu===5){say((you===5?'🏆 You win the match ':'🤖 CPU wins the match ')+you+'–'+cpu+'!');you=cpu=round=0}})))}
+
+function blackjack(){let player,dealer,over;const show=el('div');show.style.fontSize='22px';show.style.textAlign='center';show.style.lineHeight='1.7';
+ const card=()=>pick(['A','2','3','4','5','6','7','8','9','10','J','Q','K']);
+ const val=h=>{let s=0,aces=0;h.forEach(c=>{if(c==='A'){s+=11;aces++}else s+=['J','Q','K'].includes(c)?10:+c});
+  while(s>21&&aces){s-=10;aces--}return s};
+ function draw(hide){show.innerHTML='Dealer: '+(hide?dealer[0]+' 🂠':dealer.join(' ')+' ('+val(dealer)+')')+'<br>You: '+player.join(' ')+' ('+val(player)+')'}
+ function deal(){player=[card(),card()];dealer=[card(),card()];over=false;draw(true);
+  say(val(player)===21?'Blackjack! 🎉 Press Deal for a new hand.':'Hit or stand? Get closer to 21 than the dealer.')}
+ function stand(){if(over)return;over=true;while(val(dealer)<17)dealer.push(card());draw(false);
+  const p=val(player),d=val(dealer);
+  say(d>21?'Dealer busts — you win! 🎉':p>d?'You win! 🎉':p<d?'Dealer wins.':'Push — it\'s a tie.')}
+ G.append(show,rowOf(btn('🃏 Deal',deal),btn('Hit',()=>{if(over)return;player.push(card());draw(true);
+  if(val(player)>21){over=true;draw(false);say('Bust! Over 21. Press Deal to play again.')}}),btn('Stand',stand,'alt')));deal()}
+
+function whack(){const bd=gridBoard(3),cells=[];let score=0,time=30,active=-1,timer=null;
+ for(let i=0;i<9;i++){const c=el('button','cell big','🕳️');c.onclick=()=>{if(i===active){score++;active=-1;c.textContent='🕳️';
+   say('Score: '+score+' · Time: '+time+'s')}};cells.push(c);bd.append(c)}
+ say('Whack the mole when it pops up. 30 seconds!');
+ G.append(bd,rowOf(btn('▶ Start',()=>{if(timer)return;score=0;time=30;
+  const mole=every(()=>{cells.forEach(c=>c.textContent='🕳️');active=rnd(9);cells[active].textContent='🐹'},700);
+  timer=every(()=>{time--;say('Score: '+score+' · Time: '+time+'s');
+   if(time<=0){clearInterval(mole);clearInterval(timer);timer=null;active=-1;
+    cells.forEach(c=>c.textContent='🕳️');say('⏰ Time! Final score: '+score)}},1000);
+  say('Score: 0 · Time: 30s')})))}
+
+function aim(){const area=el('div','aim');const target=el('button','target');target.style.display='none';area.append(target);
+ let hits=0,time=30,timer=null;say('Click the target as many times as you can in 30 seconds!');
+ function place(){const w=area.clientWidth-52,h=area.clientHeight-52;
+  target.style.left=rnd(w)+'px';target.style.top=rnd(h)+'px'}
+ target.onclick=()=>{if(!timer)return;hits++;say('Hits: '+hits+' · Time: '+time+'s');place()};
+ G.append(area,rowOf(btn('▶ Start',()=>{if(timer)return;hits=0;time=30;target.style.display='block';place();
+  say('Hits: 0 · Time: 30s');
+  timer=every(()=>{time--;say('Hits: '+hits+' · Time: '+time+'s');
+   if(time<=0){clearInterval(timer);timer=null;target.style.display='none';
+    say('⏰ Time! You hit '+hits+' targets.')}} ,1000)})))}
+
+function stroop(){const cols=[['RED','#ef4444'],['BLUE','#3b82f6'],['GREEN','#22c55e'],['YELLOW','#eab308'],['PURPLE','#a855f7'],['ORANGE','#f97316']];
+ let ink,score=0,round=0;const word=el('div');word.style.fontSize='64px';word.style.fontWeight='800';
+ say('Click the COLOR of the ink — not the word! 10 rounds.');
+ function next(){if(round>=10){word.textContent='🏁';say('Done! Score: '+score+'/10'+(score>=8?' — sharp! 🎉':''));return}
+  round++;let w;do{w=pick(cols);ink=pick(cols)}while(w===ink);
+  word.textContent=w[0];word.style.color=ink[1];say('Round '+round+'/10 · Score: '+score)}
+ const bs=cols.map(([name,hex])=>{const b=btn(name,()=>{if(name===ink[0])score++;next()},'alt');b.style.borderBottom='4px solid '+hex;return b});
+ next();G.append(word,rowOf(...bs))}
+
+const GAMES=[
+ ['❌⭕','Tic Tac Toe','Outsmart the computer in the classic 3×3 duel.','Puzzle',ttt],
+ ['🧠','Memory Match','Flip cards and find all 8 matching pairs.','Brain',memory],
+ ['🐍','Snake','Eat, grow, and do not bite yourself.','Arcade',snake],
+ ['🧱','Breakout','Bounce the ball and smash every brick.','Arcade',breakout],
+ ['🐤','Flappy Bird','Flap through the pipes without crashing.','Arcade',flappy],
+ ['💣','Minesweeper','Reveal safe squares and dodge 10 mines.','Puzzle',mines],
+ ['🔢','2048','Slide and merge tiles to reach 2048.','Puzzle',game2048],
+ ['🎵','Simon Says','Watch the pattern, then repeat it.','Brain',simon],
+ ['⚡','Reaction Timer','Wait for green and click lightning-fast.','Speed',reaction],
+ ['🖱️','Click Speed','How many clicks in 5 seconds?','Speed',cps],
+ ['🎯','Number Guess','Find the secret number from 1 to 100.','Brain',guess],
+ ['✂️','Rock Paper Scissors','First to 5 against the computer.','Cards & Luck',rps],
+ ['🔤','Hangman','Guess the hidden word letter by letter.','Brain',hangman],
+ ['🌀','Word Scramble','Unscramble the letters to find the word.','Brain',scramble],
+ ['❓','Trivia Quiz','10 questions. How many can you get?','Brain',quiz],
+ ['🎲','Dice Duel','Out-roll the CPU, first to 5.','Cards & Luck',dice],
+ ['🃏','Blackjack','Beat the dealer to 21 without busting.','Cards & Luck',blackjack],
+ ['🐹','Whack-a-Mole','Bonk every mole in 30 seconds.','Speed',whack],
+ ['🎯','Aim Trainer','Hit as many targets as you can in 30s.','Speed',aim],
+ ['🌈','Color Match','Name the ink color, not the word.','Speed',stroop]];
+
+const plays=JSON.parse(localStorage.getItem('hub-plays')||'{}');
+function render(){const q=$('q').value.toLowerCase();const grid=$('grid');grid.innerHTML='';let shown=0;
+ GAMES.forEach((g,i)=>{if(cat!=='All'&&g[3]!==cat)return;
+  if(q&&!(g[1]+' '+g[2]+' '+g[3]).toLowerCase().includes(q))return;shown++;
+  const card=el('button','card');
+  card.innerHTML='<div class="ic">'+g[0]+'</div><h3>'+(i+1)+'. '+g[1]+'</h3><p>'+g[2]+'</p><div class="meta"><span>'+g[3]+'</span><span>'+(plays[g[1]]?'▶ '+plays[g[1]]+' plays':'Play →')+'</span></div>';
+  card.onclick=()=>open(i);grid.append(card)});
+ $('none').style.display=shown?'none':'block'}
+function open(i){cleanup();current=i;const g=GAMES[i];
+ plays[g[1]]=(plays[g[1]]||0)+1;localStorage.setItem('hub-plays',JSON.stringify(plays));
+ $('hub').style.display='none';$('stage').style.display='block';
+ $('title').textContent=g[0]+' '+g[1];G.innerHTML='';say('');g[4]();window.scrollTo({top:0,behavior:'smooth'})}
+$('back').onclick=()=>{cleanup();$('stage').style.display='none';$('hub').style.display='block';render()};
+$('restart').onclick=()=>{if(current!=null){const i=current;plays[GAMES[i][1]]--;open(i)}};
+$('q').oninput=render;
+['All','Arcade','Puzzle','Brain','Speed','Cards & Luck'].forEach(c=>{const b=el('button','chip'+(c==='All'?' on':''),c);
+ b.onclick=()=>{cat=c;document.querySelectorAll('.chip').forEach(x=>x.classList.toggle('on',x===b));render()};$('cats').append(b)});
+render();
+</script>
+</body>
+</html>
